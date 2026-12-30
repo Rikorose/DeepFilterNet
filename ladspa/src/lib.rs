@@ -461,16 +461,17 @@ impl Plugin for DfPlugin {
         } else if self.t_proc_change > 10 * self.sr / self.frame_size
             && rtf < 0.5
             && self.proc_delay
-                >= self.frame_size * (1 + self.control_hist.min_buffer_frames as usize)
+                >= self.frame_size * (3 + self.control_hist.min_buffer_frames as usize)
         {
-            // Reduce delay again
+            // Reduce delay again, but keep at least 2 frames. With less, small host blocks underrun
+            // right after each reduction.
             let dropped_samples = {
                 let o_q = &mut self.o_rx.lock().unwrap();
                 if o_q[0].len() < self.frame_size {
                     false
                 } else {
-                    for o_q_ch in o_q.iter_mut().take(self.frame_size) {
-                        o_q_ch.pop_front().unwrap();
+                    for o_q_ch in o_q.iter_mut() {
+                        o_q_ch.drain(..self.frame_size);
                     }
                     true
                 }
